@@ -1,6 +1,37 @@
 const $=id=>document.getElementById(id);let globe=null;let sitesCache=[];let userMarker=null;
 function setText(id,value){$(id).textContent=value}
-function initGlobe(sites){const el=$('#globeViz');if(globe)return;if(!window.Globe){el.innerHTML='<div class="globe-error">3D globe library did not load. Check your internet connection, then refresh the page.</div>';return;}globe=Globe()(el).globeImageUrl('//unpkg.com/three-globe/example/img/earth-dark.jpg').backgroundColor('#0d1b2b').showAtmosphere(true).atmosphereColor('#40d9ed').atmosphereAltitude(.18).pointLat('lat').pointLng('lon').pointAltitude(.08).pointRadius(d=>d.type==='user'?0.85:0.45).pointColor(d=>d.type==='user'?'#ffffff':d.status==='Healthy'?'#3bd6a0':d.status==='Degraded'?'#f5b84b':'#ff657a').pointLabel(d=>d.type==='user'?'<b>Your current location</b><br>Browser-provided position':'<b>'+d.city+'</b><br>'+d.operator+' · '+d.technology+'<br>RSRP '+d.rsrp_dbm+' dBm · SINR '+d.sinr_db+' dB')([...sites,...(userMarker?[userMarker]:[])]);globe.width(el.clientWidth).height(300);globe.controls().autoRotate=true;globe.controls().autoRotateSpeed=.35;globe.pointOfView({lat:21,lng:78,altitude:2.25},1000);window.addEventListener('resize',()=>globe&&globe.width(el.clientWidth))}
+function initGlobe(sites){
+ const el=$('#globeViz');
+ if(globe){globe.pointsData([...sites,...(userMarker?[userMarker]:[])]);return;}
+ if(!window.Globe){el.innerHTML='<div class="globe-error">The 3D library did not load. Check internet/CDN access, then refresh.</div>';return;}
+ try{
+  const makeGlobe=window.Globe;
+  globe=makeGlobe()(el)
+   .width(Math.max(el.clientWidth,320))
+   .height(300)
+   .backgroundColor('#0d1b2b')
+   .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-dark.jpg')
+   .showAtmosphere(true)
+   .atmosphereColor('#40d9ed')
+   .atmosphereAltitude(.18)
+   .pointsData([...sites,...(userMarker?[userMarker]:[])])
+   .pointLat('lat').pointLng('lon')
+   .pointAltitude(d=>d.type==='user'?0.12:0.06)
+   .pointRadius(d=>d.type==='user'?0.75:0.45)
+   .pointColor(d=>d.type==='user'?'#ffffff':d.status==='Healthy'?'#3bd6a0':d.status==='Degraded'?'#f5b84b':'#ff657a')
+   .pointLabel(d=>d.type==='user'?'<b>Your current location</b>':'<b>'+d.city+'</b><br>'+d.operator+' · '+d.technology+'<br>RSRP '+d.rsrp_dbm+' dBm · SINR '+d.sinr_db+' dB');
+  globe.controls().autoRotate=true;
+  globe.controls().autoRotateSpeed=.35;
+  globe.pointOfView({lat:21,lng:78,altitude:2.25},1000);
+  setTimeout(()=>{if(globe)globe.width(Math.max(el.clientWidth,320)).height(300)},300);
+  window.addEventListener('resize',()=>{if(globe)globe.width(Math.max(el.clientWidth,320)).height(300)});
+  const status=$('locationStatus');
+  if(status)status.textContent='3D globe loaded. Select “Show my location” to request browser permission.';
+ }catch(err){
+  console.error('3D globe initialization failed:',err);
+  el.innerHTML='<div class="globe-error">3D globe could not initialize. Your browser may be blocking WebGL. Try Chrome with hardware acceleration enabled. Open F12 → Console for details.</div>';
+ }
+}
 function renderSites(sites){sitesCache=sites;setText('site-count',sites.length);$('site-rows').innerHTML=sites.map(s=>'<tr><td><b>'+s.id+'</b><br><span style="color:#8198ad">'+s.city+'</span></td><td>'+s.operator+'</td><td>'+s.technology+'</td><td>'+s.rsrp_dbm+' dBm</td><td>'+s.sinr_db+' dB</td><td>'+s.availability+'%</td><td><span class="status '+s.status+'">'+s.status+'</span></td></tr>').join('');initGlobe(sites);if(globe)globe.pointsData([...sites,...(userMarker?[userMarker]:[])])}
 function renderAlerts(alerts){$('alert-list').innerHTML=alerts.map(a=>'<div class="alert '+a.severity+'"><b>'+a.severity+' · '+a.site+'</b><p>'+a.city+': '+a.message+'</p><small>'+new Date(a.time).toLocaleTimeString()+' · SIMULATED EVENT</small></div>').join('')}
 function fmtUptime(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h+'h '+m+'m'}
