@@ -1,7 +1,19 @@
 const $=id=>document.getElementById(id);let globe=null;let sitesCache=[];let userMarker=null;
 function setText(id,value){$(id).textContent=value}
 function initGlobe(sites){
- const el=$('#globeViz');
+ let el=document.getElementById('globeViz');
+ if(!el){
+  const panel=document.getElementById('globe-panel');
+  if(panel){
+   el=document.createElement('div');
+   el.id='globeViz';
+   panel.insertBefore(el,document.getElementById('locationStatus')||null);
+   console.warn('Recreated missing #globeViz element inside #globe-panel');
+  }else{
+   console.error('3D map container and globe panel are both missing from the page.');
+   return;
+  }
+ }
  if(globe){globe.pointsData([...sites,...(userMarker?[userMarker]:[])]);return;}
  if(!window.Globe){el.innerHTML='<div class="globe-error">The 3D library did not load. Check internet/CDN access, then refresh.</div>';return;}
  try{
