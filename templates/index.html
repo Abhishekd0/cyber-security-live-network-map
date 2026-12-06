@@ -16,30 +16,30 @@
   </style>
 </head>
 <body>
-<header><div class="brand">◈ CYBER SENTINEL</div><nav style="display:flex;gap:18px;align-items:center"><a href="/network-map" style="color:#00e5ff;text-decoration:none;font-weight:700">3D Network Map ↗</a><div class="live">● DASHBOARD ONLINE</div></nav></header>
+<header><div class="brand">◈ CYBER SENTINEL</div><nav style="display:flex;gap:18px;align-items:center"><a href="/live-monitor" style="color:#00e5ff;text-decoration:none;font-weight:700">Live Host Monitor ↗</a><a href="/network-map" style="color:#00e5ff;text-decoration:none;font-weight:700">3D Network Map ↗</a><div class="live">● DASHBOARD ONLINE</div></nav></header>
 <main class="wrap">
   <div class="eyebrow">Security operations center</div>
   <h1>Network overview</h1>
-  <p class="sub">A live-updating view of the demo network environment.</p>
+  <p class="sub">Live system telemetry from this computer, refreshed automatically.</p>
   <section class="grid" aria-label="Network metrics">
     <article class="card"><div class="label">Network status</div><div class="value green" id="network">Loading</div></article>
-    <article class="card"><div class="label">Connected devices</div><div class="value" id="devices">—</div></article>
-    <article class="card"><div class="label">Threat events</div><div class="value red" id="threats">—</div></article>
+    <article class="card"><div class="label">Local network interfaces</div><div class="value" id="devices">—</div></article>
+    <article class="card"><div class="label">Detected threats</div><div class="value red" id="threats">—</div></article>
     <article class="card"><div class="label">Security mode</div><div class="value" id="security">—</div></article>
   </section>
   <section class="lower">
     <article class="panel"><h2>Monitoring status</h2>
       <div class="statusrow"><span class="muted">Application</span><span class="pill" id="status">Checking</span></div>
       <div class="statusrow"><span class="muted">Last updated</span><span id="time">—</span></div>
-      <div class="statusrow"><span class="muted">Refresh interval</span><span>5 seconds</span></div>
-      <p class="notice">Metrics on this starter dashboard are generated sample values for interface testing. Connect an authorized monitoring source before treating them as real security telemetry.</p>
+      <div class="statusrow"><span class="muted">Refresh interval</span><span>5 seconds</span></div><div class="statusrow"><span class="muted">Live telemetry</span><a href="/live-monitor">Open host monitor ↗</a></div>
+      <p class="notice">This dashboard shows local host telemetry only. Threat detection is not implemented; zero means no threat engine is connected, not that the computer is threat-free.</p>
     </article>
     <article class="panel"><h2>Quick actions</h2><p class="muted">Refresh the dashboard data manually.</p><button class="refresh" id="refresh">↻ Refresh now</button><p class="notice" id="message" role="status">Waiting for first update…</p></article>
   </section>
 </main>
 <footer>Cyber Sentinel · Flask monitoring dashboard prototype</footer>
 <script>
-async function loadStatus(){const message=document.getElementById('message');try{const response=await fetch('/api/status',{cache:'no-store'});if(!response.ok)throw new Error('Server returned '+response.status);const data=await response.json();document.getElementById('network').textContent=data.network;document.getElementById('devices').textContent=data.devices;document.getElementById('threats').textContent=data.threats;document.getElementById('security').textContent=data.security;document.getElementById('status').textContent=data.status;document.getElementById('time').textContent=data.timestamp;message.textContent='Demo metrics updated successfully.';}catch(error){document.getElementById('status').textContent='Unavailable';message.textContent='Could not load dashboard data: '+error.message;}}
+async function loadStatus(){const message=document.getElementById('message');try{const response=await fetch('/api/status',{cache:'no-store'});if(!response.ok)throw new Error('Server returned '+response.status);const data=await response.json();document.getElementById('network').textContent=data.network;document.getElementById('devices').textContent=data.devices;document.getElementById('threats').textContent=data.threats;document.getElementById('security').textContent=data.security;document.getElementById('status').textContent=data.status;document.getElementById('time').textContent=data.timestamp;message.textContent='Live local metrics updated successfully.';}catch(error){document.getElementById('status').textContent='Unavailable';message.textContent='Could not load dashboard data: '+error.message;}}
 document.getElementById('refresh').addEventListener('click',loadStatus);loadStatus();setInterval(loadStatus,5000);
 </script>
 </body>
