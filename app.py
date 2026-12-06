@@ -38,7 +38,7 @@ def local_host_telemetry():
 def telecom_demo_data():
     """Synthetic telecom site/KPI data for safe development and demonstrations."""
     providers = ["Airtel", "Jio", "Vi", "BSNL"]
-    technologies = ["2G", "3G", "4G", "5G"]
+    technologies = ["2G", "3G", "4G", "5G", "6G (research)"]
     sites = []
     locations = [
         ("Bengaluru", 12.9716, 77.5946), ("Mumbai", 19.0760, 72.8777),
