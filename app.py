@@ -22,6 +22,11 @@ def home():
     return render_template("index.html")
 
 
+@app.route("/network-map")
+def network_map():
+    return render_template("network_map.html")
+
+
 @app.route("/api/status")
 def api_status():
     return jsonify(build_demo_status())
