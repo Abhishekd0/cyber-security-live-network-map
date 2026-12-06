@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080e1b">
+  <title>Cyber Sentinel | Network Security Dashboard</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080e1b;--panel:#111d32;--line:#243a5b;--muted:#91a5c4;--cyan:#00e5ff;--green:#00e69a;--red:#ff647c}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#102747 0,transparent 34%),var(--bg);color:#e5f0ff;font:15px Inter,Segoe UI,Arial,sans-serif}
+    header{display:flex;justify-content:space-between;align-items:center;padding:20px 5%;border-bottom:1px solid var(--line);background:#0c1628cc;position:sticky;top:0;backdrop-filter:blur(12px)}
+    .brand{font-weight:800;letter-spacing:1.5px;color:var(--cyan)}.live{color:var(--green);font-size:13px}.wrap{max-width:1200px;margin:auto;padding:38px 5%}.eyebrow{color:var(--cyan);text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700}h1{font-size:clamp(28px,4vw,42px);margin:10px 0} .sub{color:var(--muted);margin:0 0 28px}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.card,.panel{background:linear-gradient(145deg,#14233b,#0e192b);border:1px solid var(--line);border-radius:15px;padding:22px;box-shadow:0 14px 35px #0002}.label{color:var(--muted);font-size:13px}.value{font-size:30px;font-weight:750;margin-top:13px;color:var(--cyan)}.value.green{color:var(--green)}.value.red{color:var(--red)}
+    .lower{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-top:18px}.panel h2{font-size:17px;margin:0 0 18px}.statusrow{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid #223651}.statusrow:last-child{border:0}.muted{color:var(--muted)}.pill{color:var(--green);background:#00e69a14;border:1px solid #00e69a44;border-radius:30px;padding:5px 10px;font-size:12px}.notice{margin-top:18px;color:#a9bad3;font-size:12px;line-height:1.6}.refresh{background:var(--cyan);color:#04111e;border:0;border-radius:8px;padding:10px 15px;font-weight:700;cursor:pointer}.refresh:hover{filter:brightness(1.12)}footer{color:#647995;text-align:center;padding:25px;font-size:12px}
+    @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.lower{grid-template-columns:1fr}}@media(max-width:480px){.grid{grid-template-columns:1fr}.wrap{padding-top:25px}header{padding:16px 5%}}
+  </style>
+</head>
+<body>
+<header><div class="brand">◈ CYBER SENTINEL</div><div class="live">● DASHBOARD ONLINE</div></header>
+<main class="wrap">
+  <div class="eyebrow">Security operations center</div>
+  <h1>Network overview</h1>
+  <p class="sub">A live-updating view of the demo network environment.</p>
+  <section class="grid" aria-label="Network metrics">
+    <article class="card"><div class="label">Network status</div><div class="value green" id="network">Loading</div></article>
+    <article class="card"><div class="label">Connected devices</div><div class="value" id="devices">—</div></article>
+    <article class="card"><div class="label">Threat events</div><div class="value red" id="threats">—</div></article>
+    <article class="card"><div class="label">Security mode</div><div class="value" id="security">—</div></article>
+  </section>
+  <section class="lower">
+    <article class="panel"><h2>Monitoring status</h2>
+      <div class="statusrow"><span class="muted">Application</span><span class="pill" id="status">Checking</span></div>
+      <div class="statusrow"><span class="muted">Last updated</span><span id="time">—</span></div>
+      <div class="statusrow"><span class="muted">Refresh interval</span><span>5 seconds</span></div>
+      <p class="notice">Metrics on this starter dashboard are generated sample values for interface testing. Connect an authorized monitoring source before treating them as real security telemetry.</p>
+    </article>
+    <article class="panel"><h2>Quick actions</h2><p class="muted">Refresh the dashboard data manually.</p><button class="refresh" id="refresh">↻ Refresh now</button><p class="notice" id="message" role="status">Waiting for first update…</p></article>
+  </section>
+</main>
+<footer>Cyber Sentinel · Flask monitoring dashboard prototype</footer>
+<script>
+async function loadStatus(){const message=document.getElementById('message');try{const response=await fetch('/api/status',{cache:'no-store'});if(!response.ok)throw new Error('Server returned '+response.status);const data=await response.json();document.getElementById('network').textContent=data.network;document.getElementById('devices').textContent=data.devices;document.getElementById('threats').textContent=data.threats;document.getElementById('security').textContent=data.security;document.getElementById('status').textContent=data.status;document.getElementById('time').textContent=data.timestamp;message.textContent='Demo metrics updated successfully.';}catch(error){document.getElementById('status').textContent='Unavailable';message.textContent='Could not load dashboard data: '+error.message;}}
+document.getElementById('refresh').addEventListener('click',loadStatus);loadStatus();setInterval(loadStatus,5000);
+</script>
+</body>
+</html>
