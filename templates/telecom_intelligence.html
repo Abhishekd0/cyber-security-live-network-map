@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telecom Network Intelligence | TNI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tni.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl"></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-icon">⌁</div><div><b>TELECOM</b><small>NETWORK INTELLIGENCE</small></div></div>
+    <div class="nav-label">OPERATIONS</div>
+    <a class="nav active" href="/">◈ <span>Intelligence overview</span></a>
+    <a class="nav" href="#globe-panel">◎ <span>Global network map</span></a>
+    <a class="nav" href="#sites-panel">▦ <span>Cell site inventory</span></a>
+    <a class="nav" href="#alerts-panel">⚑ <span>Fault & event center</span></a>
+    <div class="nav-label">ANALYTICS</div>
+    <a class="nav" href="#kpi-panel">⌁ <span>Radio performance</span></a>
+    <a class="nav" href="#host-panel">⌘ <span>Live host telemetry</span></a>
+    <div class="sidebar-bottom"><span class="pulse"></span> SYSTEM ONLINE<small>Hybrid demonstration environment</small></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div><div class="eyebrow">NETWORK OPERATIONS CENTER / INDIA</div><h1>Telecom Network Intelligence</h1><p>Multi-generation network observability · 2G / 3G / 4G / 5G</p></div>
+      <div class="top-actions"><span class="live-pill"><i></i> LIVE REFRESH</span><div class="clock" id="clock">--:--:--</div></div>
+    </header>
+    <div class="notice"><b>HYBRID DATA MODE</b><span>Telecom site KPIs and alerts are simulated. Local interface byte counters are read from this computer. No operator network is accessed.</span></div>
+    <section class="kpis" id="kpi-panel">
+      <article class="kpi"><div class="kpi-label">MONITORED DEMO SITES</div><strong id="site-count">--</strong><small>Across India · simulated</small></article>
+      <article class="kpi"><div class="kpi-label">AVG. SITE AVAILABILITY</div><strong id="availability">--<em>%</em></strong><small class="good">Service health indicator</small></article>
+      <article class="kpi"><div class="kpi-label">AGGREGATE TRAFFIC</div><strong id="traffic">--<em> Gbps</em></strong><small>Demo traffic model</small></article>
+      <article class="kpi"><div class="kpi-label">CRITICAL SITES</div><strong id="critical">--</strong><small class="warn">Requires investigation</small></article>
+    </section>
+    <section class="grid-main">
+      <article class="panel globe-panel" id="globe-panel"><div class="panel-head"><div><h2>Global network topology</h2><p>Illustrative telecom site locations · India</p></div><span class="tag">3D VIEW</span></div><div id="globeViz"></div><div class="map-legend"><span><i class="dot cyan"></i> 4G / 5G site</span><span><i class="dot green"></i> Healthy</span><span><i class="dot red"></i> Degraded / critical</span></div></article>
+      <article class="panel status-panel"><div class="panel-head"><div><h2>Network health</h2><p>Current demo snapshot</p></div><span class="tag">AUTO</span></div><div class="health-ring" id="health-ring"><div><b id="healthy-percent">--%</b><small>HEALTHY SITES</small></div></div><div class="health-rows"><div><span><i class="dot green"></i> Healthy</span><b id="healthy">--</b></div><div><span><i class="dot amber"></i> Degraded</span><b id="degraded">--</b></div><div><span><i class="dot red"></i> Critical</span><b id="critical-side">--</b></div></div></article>
+    </section>
+    <section class="grid-bottom">
+      <article class="panel" id="sites-panel"><div class="panel-head"><div><h2>Cell site intelligence</h2><p>Radio access network sample inventory</p></div><span class="tag">10 DEMO SITES</span></div><div class="table-wrap"><table><thead><tr><th>SITE / CITY</th><th>OPERATOR</th><th>RAT</th><th>RSRP</th><th>SINR</th><th>AVAILABILITY</th><th>STATUS</th></tr></thead><tbody id="site-rows"><tr><td colspan="7">Loading telemetry…</td></tr></tbody></table></div></article>
+      <article class="panel" id="alerts-panel"><div class="panel-head"><div><h2>Fault & event center</h2><p>Illustrative events, not operator alarms</p></div><span class="tag alert-tag">EVENTS</span></div><div id="alert-list" class="alert-list">Loading events…</div></article>
+    </section>
+    <section class="panel host-panel" id="host-panel"><div class="panel-head"><div><h2>Local host network telemetry</h2><p>Actual network-interface counters from the computer running this app</p></div><span class="tag">LOCAL DEVICE</span></div><div class="host-metrics"><div><small>DOWNLOAD RATE</small><b id="rx-rate">-- Mbps</b></div><div><small>UPLOAD RATE</small><b id="tx-rate">-- Mbps</b></div><div><small>NETWORK INTERFACES</small><b id="if-count">--</b></div><div><small>APP UPTIME</small><b id="uptime">--</b></div></div><p class="footnote" id="host-note">Waiting for local interface counters…</p></section>
+    <footer>TELECOM NETWORK INTELLIGENCE · DEVELOPMENT BUILD 1.0 · Data provenance is displayed per module.</footer>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='tni.js') }}"></script>
+</body></html>
