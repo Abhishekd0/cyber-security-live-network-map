@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from ipaddress import ip_address
+import socket
 from flask import Flask, jsonify, render_template
 import psutil
 
@@ -10,12 +11,8 @@ def _local_addresses():
     addresses = []
     for interface, entries in psutil.net_if_addrs().items():
         for entry in entries:
-            if entry.family.name == "AF_INET":
-                addresses.append({
-                    "interface": interface,
-                    "address": entry.address,
-                    "netmask": entry.netmask,
-                })
+            if entry.family == socket.AF_INET:
+                addresses.append({"interface": interface, "address": entry.address, "netmask": entry.netmask})
     return addresses
 
 
@@ -32,12 +29,11 @@ def _connection_snapshot(limit=100):
             continue
         remote_ip = conn.raddr.ip
         try:
-            parsed = ip_address(remote_ip)
-            scope = "private" if parsed.is_private else "public"
+            scope = "private" if ip_address(remote_ip).is_private else "public"
         except ValueError:
             scope = "unknown"
         rows.append({
-            "protocol": "TCP" if conn.type == 1 else "UDP",
+            "protocol": "TCP" if conn.type == socket.SOCK_STREAM else "UDP",
             "local_address": f"{conn.laddr.ip}:{conn.laddr.port}" if conn.laddr else "",
             "remote_address": f"{remote_ip}:{conn.raddr.port}",
             "remote_ip": remote_ip,
@@ -51,21 +47,18 @@ def _connection_snapshot(limit=100):
 
 def live_snapshot():
     connections, warning = _connection_snapshot()
-    established = sum(row["state"] == "ESTABLISHED" for row in connections)
-    public = sum(row["scope"] == "public" for row in connections)
-    private = sum(row["scope"] == "private" for row in connections)
     return {
         "timestamp": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
-        "hostname": psutil.users()[0].name if psutil.users() else "Local host",
+        "hostname": socket.gethostname(),
         "cpu_percent": psutil.cpu_percent(interval=0.2),
         "memory_percent": psutil.virtual_memory().percent,
         "network_io": psutil.net_io_counters()._asdict(),
         "interfaces": _local_addresses(),
         "connections": connections,
         "connection_count": len(connections),
-        "established_count": established,
-        "public_connection_count": public,
-        "private_connection_count": private,
+        "established_count": sum(row["state"] == "ESTABLISHED" for row in connections),
+        "public_connection_count": sum(row["scope"] == "public" for row in connections),
+        "private_connection_count": sum(row["scope"] == "private" for row in connections),
         "warning": warning,
         "data_scope": "This computer only. Socket metadata only; no packet payload capture or remote network scanning.",
     }
@@ -94,7 +87,7 @@ def api_status():
         "network": "Local host monitored",
         "security": "Live local telemetry",
         "devices": len(snapshot["interfaces"]),
-        "threats": 0,
+        "threats": "Not enabled",
         "timestamp": snapshot["timestamp"],
         "monitoring": "local",
     })
