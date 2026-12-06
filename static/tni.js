@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id);let globe=null;let sitesCache=[];let userMarker=null;
+const $=id=>document.getElementById(id);let globe=null;let sitesCache=[];let userMarker=null;let satelliteMap=null;let siteLayer=null;let userLayer=null;
 function setText(id,value){$(id).textContent=value}
 function initGlobe(sites){
  let el=document.getElementById('globeViz');
@@ -44,7 +44,7 @@ function initGlobe(sites){
   el.innerHTML='<div class="globe-error">3D globe could not initialize. Your browser may be blocking WebGL. Try Chrome with hardware acceleration enabled. Open F12 → Console for details.</div>';
  }
 }
-function renderSites(sites){sitesCache=sites;setText('site-count',sites.length);$('site-rows').innerHTML=sites.map(s=>'<tr><td><b>'+s.id+'</b><br><span style="color:#8198ad">'+s.city+'</span></td><td>'+s.operator+'</td><td>'+s.technology+'</td><td>'+s.rsrp_dbm+' dBm</td><td>'+s.sinr_db+' dB</td><td>'+s.availability+'%</td><td><span class="status '+s.status+'">'+s.status+'</span></td></tr>').join('');initGlobe(sites);if(globe)globe.pointsData([...sites,...(userMarker?[userMarker]:[])])}
+function renderSites(sites){sitesCache=sites;initSatelliteMap(sites);setText('site-count',sites.length);$('site-rows').innerHTML=sites.map(s=>'<tr><td><b>'+s.id+'</b><br><span style="color:#8198ad">'+s.city+'</span></td><td>'+s.operator+'</td><td>'+s.technology+'</td><td>'+s.rsrp_dbm+' dBm</td><td>'+s.sinr_db+' dB</td><td>'+s.availability+'%</td><td><span class="status '+s.status+'">'+s.status+'</span></td></tr>').join('');initGlobe(sites);if(globe)globe.pointsData([...sites,...(userMarker?[userMarker]:[])])}
 function renderAlerts(alerts){$('alert-list').innerHTML=alerts.map(a=>'<div class="alert '+a.severity+'"><b>'+a.severity+' · '+a.site+'</b><p>'+a.city+': '+a.message+'</p><small>'+new Date(a.time).toLocaleTimeString()+' · SIMULATED EVENT</small></div>').join('')}
 function fmtUptime(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h+'h '+m+'m'}
 async function refresh(){try{const [o,s,a]=await Promise.all([fetch('/api/telecom/overview').then(r=>r.json()),fetch('/api/telecom/sites').then(r=>r.json()),fetch('/api/telecom/alerts').then(r=>r.json())]);setText('availability',o.availability);setText('traffic',o.traffic_gbps);setText('critical',o.critical);setText('healthy',o.healthy);setText('degraded',o.degraded);setText('critical-side',o.critical);setText('healthy-percent',Math.round(o.healthy/o.sites*100)+'%');$('health-ring').style.background='conic-gradient(#3bd6a0 0 '+(o.healthy/o.sites*100)+'%,#1c344b '+(o.healthy/o.sites*100)+'% 100%)';renderSites(s.sites);renderAlerts(a.alerts);const h=o.local_host;if(h&&h.available){setText('rx-rate',h.rx_mbps+' Mbps');setText('tx-rate',h.tx_mbps+' Mbps');setText('if-count',h.interface_count);setText('uptime',fmtUptime(o.uptime_seconds));setText('host-note','Actual local computer interface counters · total received '+(h.bytes_received/1048576).toFixed(1)+' MB · sent '+(h.bytes_sent/1048576).toFixed(1)+' MB')}else{setText('host-note',h?.note||'Local telemetry unavailable');setText('rx-rate','Unavailable');setText('tx-rate','Unavailable');setText('if-count','--');setText('uptime',fmtUptime(o.uptime_seconds))}}catch(e){console.error(e);setText('host-note','API connection error. Check that the Flask server is running.')}} 
@@ -56,6 +56,7 @@ function locateCurrentUser(){
  navigator.geolocation.getCurrentPosition(pos=>{
    userMarker={type:'user',city:'Your location',operator:'This device',technology:'Browser GPS',lat:pos.coords.latitude,lon:pos.coords.longitude,status:'Your location'};
    if(globe){globe.pointsData([...sitesCache,userMarker]);globe.pointOfView({lat:userMarker.lat,lng:userMarker.lon,altitude:1.3},1200)}
+   if(satelliteMap){if(userLayer)userLayer.remove();userLayer=L.circleMarker([userMarker.lat,userMarker.lon],{radius:9,color:'#ffffff',weight:3,fillColor:'#168bff',fillOpacity:1}).addTo(satelliteMap).bindPopup('<b>Your current location</b>');satelliteMap.setView([userMarker.lat,userMarker.lon],13)}
    status.textContent='Your location is shown on this map. Accuracy: approximately '+Math.round(pos.coords.accuracy)+' metres. Location stays in this browser and is not sent to the Flask API.';
  },err=>{
    const messages={1:'Location permission was denied. Allow location access for this site in your browser settings.',2:'Your location is currently unavailable. Check GPS, Wi-Fi and device location settings.',3:'Location request timed out. Try again.'};
@@ -63,3 +64,43 @@ function locateCurrentUser(){
  },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
 }
 document.addEventListener('DOMContentLoaded',()=>{const b=$('locateMe');if(b)b.addEventListener('click',locateCurrentUser)});
+
+/* Satellite imagery map (Esri World Imagery) with Leaflet */
+function initSatelliteMap(sites){
+ const el=document.getElementById('satelliteMap');
+ if(!el){console.error('Satellite map container #satelliteMap not found');return}
+ if(!window.L){el.innerHTML='<div class="globe-error">Leaflet map library did not load. Check your internet connection and refresh.</div>';return}
+ if(!satelliteMap){
+  satelliteMap=L.map(el,{zoomControl:true}).setView([21,78],5);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+   maxZoom:19,
+   attribution:'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+  }).addTo(satelliteMap);
+  L.control.scale({imperial:false}).addTo(satelliteMap);
+  siteLayer=L.layerGroup().addTo(satelliteMap);
+ }else{siteLayer.clearLayers()}
+ sites.forEach(s=>{
+  const color=s.status==='Healthy'?'#26d9a0':s.status==='Degraded'?'#ffc04d':'#ff536b';
+  L.circleMarker([s.lat,s.lon],{radius:7,color:'#ffffff',weight:1.5,fillColor:color,fillOpacity:.95})
+   .bindPopup('<b>'+s.city+' · '+s.id+'</b><br>Operator: '+s.operator+'<br>Technology: '+s.technology+'<br>RSRP: '+s.rsrp_dbm+' dBm<br>SINR: '+s.sinr_db+' dB<br>Status: '+s.status+'<br><i>Illustrative demo data</i>')
+   .addTo(siteLayer);
+ });
+ if(userMarker&&!userLayer){
+  userLayer=L.circleMarker([userMarker.lat,userMarker.lon],{radius:9,color:'#ffffff',weight:3,fillColor:'#168bff',fillOpacity:1}).addTo(satelliteMap).bindPopup('<b>Your current location</b>');
+ }
+ setTimeout(()=>satelliteMap.invalidateSize(),150);
+}
+function setMapView(view){
+ const sat=document.getElementById('satelliteMap'), gl=document.getElementById('globeViz');
+ const sb=document.getElementById('showSatellite'),gb=document.getElementById('showGlobe');
+ if(!sat||!gl)return;
+ const satellite=view==='satellite';
+ sat.style.display=satellite?'block':'none';gl.style.display=satellite?'none':'block';
+ if(sb)sb.classList.toggle('active',satellite);if(gb)gb.classList.toggle('active',!satellite);
+ if(satellite&&satelliteMap)setTimeout(()=>satelliteMap.invalidateSize(),100);
+ if(!satellite&&globe)setTimeout(()=>globe.width(Math.max(gl.clientWidth,320)).height(300),100);
+}
+const satButton=document.getElementById('showSatellite');
+const globeButton=document.getElementById('showGlobe');
+if(satButton)satButton.addEventListener('click',()=>setMapView('satellite'));
+if(globeButton)globeButton.addEventListener('click',()=>setMapView('globe'));
