@@ -222,5 +222,168 @@ def health():
     return jsonify({"ok": True, "service": "telecom-network-intelligence"})
 
 
+
+
+# Public-source tower and cell records. No synthetic coordinates are returned here.
+import json
+import os
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+
+
+def _http_json(url, method="GET", payload=None, timeout=35):
+    data = (urlencode({"data": payload}).encode("utf-8") if isinstance(payload, str) else json.dumps(payload).encode("utf-8") if payload is not None else None)
+    content_type = "application/x-www-form-urlencoded" if isinstance(payload, str) else "application/json"
+    req = Request(url, data=data, headers={
+        "User-Agent": "TelecomNetworkIntelligence/1.0 (public-source research map)",
+        "Content-Type": content_type,
+    }, method=method)
+    with urlopen(req, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def _operator_name(value):
+    text_value = str(value or "").strip().lower()
+    if not text_value:
+        return "Unknown"
+    if "airtel" in text_value or "bharti" in text_value:
+        return "Airtel"
+    if "jio" in text_value or "reliance" in text_value:
+        return "Jio"
+    if "vodafone idea" in text_value or text_value == "vi" or "vodafone" in text_value or "idea cellular" in text_value:
+        return "Vi"
+    if "bsnl" in text_value or "bharat sanchar" in text_value:
+        return "BSNL"
+    return "Unknown"
+
+
+def _radio_generation(radio):
+    return {
+        "GSM": "2G", "GPRS": "2G", "EDGE": "2G",
+        "UMTS": "3G", "WCDMA": "3G", "HSPA": "3G",
+        "LTE": "4G", "LTE-M": "4G",
+        "NR": "5G",
+    }.get(str(radio or "").upper(), "Unknown")
+
+
+@app.route("/tower-intelligence")
+def tower_intelligence():
+    return render_template("tower_intelligence.html")
+
+
+@app.route("/api/tower-records")
+def api_tower_records():
+    from flask import request
+    try:
+        south = float(request.args.get("south"))
+        west = float(request.args.get("west"))
+        north = float(request.args.get("north"))
+        east = float(request.args.get("east"))
+        if not (-90 <= south < north <= 90 and -180 <= west < east <= 180):
+            raise ValueError("Invalid map bounds")
+        if north - south > 12 or east - west > 12:
+            return jsonify({"error": "Zoom in to an area no larger than 12° × 12° to query public data."}), 400
+    except (TypeError, ValueError):
+        return jsonify({"error": "Valid south, west, north and east map bounds are required."}), 400
+
+    bbox = f"{south},{west},{north},{east}"
+    records, sources, warnings = [], [], []
+
+    # OpenStreetMap: mapped physical structures; metadata depends on local mapping.
+    overpass_query = f"""[out:json][timeout:30];
+(
+ node["man_made"="communications_tower"]({bbox});
+ way["man_made"="communications_tower"]({bbox});
+ relation["man_made"="communications_tower"]({bbox});
+ node["tower:type"="communication"]({bbox});
+ way["tower:type"="communication"]({bbox});
+ relation["tower:type"="communication"]({bbox});
+ node["communication:mobile_phone"="yes"]({bbox});
+ way["communication:mobile_phone"="yes"]({bbox});
+ relation["communication:mobile_phone"="yes"]({bbox});
+);
+out center tags;"""
+    try:
+        osm = _http_json("https://overpass-api.de/api/interpreter", method="POST", payload={"data": overpass_query}, timeout=40)
+        for element in osm.get("elements", []):
+            tags = element.get("tags", {})
+            point = element if "lat" in element else element.get("center", {})
+            if "lat" not in point or "lon" not in point:
+                continue
+            operator_raw = tags.get("operator") or tags.get("owner") or ""
+            radio_tags = " ".join(f"{k}={v}" for k, v in tags.items() if "mobile_phone" in k or "communication" in k).lower()
+            technology = "Unknown"
+            for generation, patterns in {
+                "2G": ("2g", "gsm"), "3G": ("3g", "umts", "wcdma"),
+                "4G": ("4g", "lte"), "5G": ("5g", "nr"),
+            }.items():
+                if any(pattern in radio_tags for pattern in patterns):
+                    technology = generation
+                    break
+            osm_id = f"{element.get('type')}/{element.get('id')}"
+            records.append({
+                "source": "OpenStreetMap", "lat": point["lat"], "lon": point["lon"],
+                "operator": _operator_name(operator_raw), "technology": technology,
+                "source_url": f"https://www.openstreetmap.org/{osm_id}",
+                "details": {
+                    "Record type": "Mapped physical structure",
+                    "OSM element": osm_id,
+                    "Structure": tags.get("man_made"),
+                    "Name": tags.get("name"),
+                    "Operator (as mapped)": operator_raw or "Not tagged",
+                    "Height": tags.get("height"),
+                    "Reference": tags.get("ref"),
+                    "Technology tags": radio_tags or "Not tagged",
+                    "Last edited by OSM": element.get("timestamp"),
+                },
+            })
+        sources.append({"name": "OpenStreetMap", "status": f"{len([r for r in records if r['source']=='OpenStreetMap'])} mapped structures"})
+    except Exception as exc:
+        sources.append({"name": "OpenStreetMap", "status": "unavailable"})
+        warnings.append(f"OpenStreetMap query failed: {str(exc)[:180]}")
+
+    # OpenCelliD: logical cells, never label these as confirmed physical tower structures.
+    api_key = os.environ.get("OPENCELLID_API_KEY", "").strip()
+    if api_key:
+        params = urlencode({
+            "key": api_key, "BBOX": bbox, "limit": 1000,
+            "offset": 0, "format": "json",
+        })
+        try:
+            ocid = _http_json("https://opencellid.org/cell/getInArea?" + params, timeout=35)
+            # Operator mapping is opt-in configuration because MNC assignments can vary.
+            # Example env JSON: {"404-10":"Airtel","404-86":"Jio"}
+            mnc_map = json.loads(os.environ.get("TNI_MNC_OPERATOR_MAP", "{}"))
+            for cell in ocid.get("cells", []):
+                mcc, mnc = str(cell.get("mcc", "")), str(cell.get("net", ""))
+                mapped_operator = _operator_name(mnc_map.get(f"{mcc}-{mnc}", ""))
+                radio = cell.get("radio", "")
+                records.append({
+                    "source": "OpenCelliD", "lat": cell.get("lat"), "lon": cell.get("lon"),
+                    "operator": mapped_operator, "technology": _radio_generation(radio),
+                    "source_url": f"https://www.opencellid.org/#zoom=15&lat={cell.get('lat')}&lon={cell.get('lon')}",
+                    "details": {
+                        "Record type": "Observed logical cell (not a confirmed tower)",
+                        "MCC": mcc, "MNC / network code": mnc,
+                        "LAC / TAC": cell.get("area"), "Cell ID": cell.get("cell"),
+                        "Radio": radio, "Range (m)": cell.get("range"),
+                        "Samples": cell.get("samples"), "Average signal": cell.get("averageSignal"),
+                        "Last updated": cell.get("updated"),
+                        "Operator mapping": mapped_operator if mapped_operator != "Unknown" else "Not configured; network code shown without guessing",
+                    },
+                })
+            sources.append({"name": "OpenCelliD", "status": f"{len([r for r in records if r['source']=='OpenCelliD'])} observed cells"})
+        except Exception as exc:
+            sources.append({"name": "OpenCelliD", "status": "unavailable"})
+            warnings.append(f"OpenCelliD query failed: {str(exc)[:180]}")
+    else:
+        sources.append({"name": "OpenCelliD", "status": "API key not configured"})
+        warnings.append("Set OPENCELLID_API_KEY on the Flask server to enable OpenCelliD cell records. Obtain a key from OpenCelliD; do not put it in browser JavaScript.")
+
+    warnings.append("Results cover only the visible map bounds and available public records; they are not a complete national or global tower inventory.")
+    return jsonify({"records": records, "sources": sources, "warnings": warnings, "bbox": bbox})
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
