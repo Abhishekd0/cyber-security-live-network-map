@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TNI | Tower & Cell Intelligence</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='tower_map.css') }}">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script></head>
+<body><main class="wrap">
+<header><div><p class="eyebrow">TELECOM NETWORK INTELLIGENCE</p><h1>Tower & Cell Intelligence</h1><p>India + worldwide · public records · source-labelled data</p></div><a href="/">← Dashboard</a></header>
+<section class="notice"><b>Data integrity:</b> OpenCelliD rows are observed logical cell records, not confirmed physical towers. OpenStreetMap rows are mapped telecom structures. Neither source guarantees complete coverage. No locations are generated or simulated here.</section>
+<section class="controls">
+<label>Technology<select id="technology"><option value="">All technologies</option><option>2G</option><option>3G</option><option>4G</option><option>5G</option><option value="Unknown">Unclassified</option></select></label>
+<label>Operator<select id="operator"><option value="">All operators</option><option>Airtel</option><option>Jio</option><option>Vi</option><option>BSNL</option><option value="Unknown">Unknown / other</option></select></label>
+<label>Data source<select id="source"><option value="">All sources</option><option value="OpenCelliD">OpenCelliD cell records</option><option value="OpenStreetMap">OpenStreetMap structures</option></select></label>
+<button id="load">Load records in map area</button><button id="reset">India view</button>
+</section>
+<section class="summary"><div><small>RECORDS SHOWN</small><b id="count">0</b></div><div><small>OPEN CELLID</small><b id="cells">0</b></div><div><small>OSM STRUCTURES</small><b id="structures">0</b></div><div><small>DATA STATUS</small><b id="status">Ready</b></div></section>
+<div id="map"></div>
+<section class="panel"><h2>Selected record</h2><div id="details">Select a map marker to inspect its source fields.</div></section>
+<section class="panel"><h2>Sources & limitations</h2><ul>
+<li><a href="https://www.opencellid.org/" target="_blank" rel="noopener">OpenCelliD</a>: community observations; API key required for area lookups. One physical site may produce multiple cell records. Attribution and CC BY-SA 4.0 apply.</li>
+<li><a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a>: mapped masts/towers; tags and operator/technology details vary by contributor and area. © OpenStreetMap contributors, ODbL.</li>
+<li><a href="https://tarangsanchar.gov.in/EMFPortal/" target="_blank" rel="noopener">India DoT Tarang Sanchar</a>: official public tower/EMF lookup portal. This app does not scrape its OTP-protected interface or claim a bulk feed.</li>
+</ul><p>OpenCelliD operator identity is shown only when the record's network code is mapped using an explicit server configuration. Otherwise it remains unclassified. Technology labels are normalized from the source radio field; unknown values remain unknown.</p></section>
+<footer>Public-source intelligence only · API credentials stay on the Flask server · Data is not operator inventory or a coverage guarantee.</footer>
+</main><script src="{{ url_for('static', filename='tower_map.js') }}"></script></body></html>
