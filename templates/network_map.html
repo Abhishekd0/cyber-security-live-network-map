@@ -27,7 +27,7 @@ button{cursor:pointer;background:#087fc1;border:0}button:hover{background:#0699e
 <header><h2>📡 Telecom Network Intelligence</h2><button onclick="window.location.href='/'">← Dashboard</button></header>
 <div class="container">
 <main>
-<div class="panel"><h3>🌍 Live Network Map</h3>
+<div class="panel"><h3>🌍 Live Network Map</h3><div class="controls"><label><input type="checkbox" id="showRealCells" checked> Show REAL OpenCelliD cell records</label><label><input type="checkbox" id="showDemoCoverage" checked> Show DEMO coverage areas</label><button onclick="loadRealCells(true)">↻ Load real data</button></div><p class="small">Real cell records are community-reported estimates. Demo coverage circles are illustrative only and are not measured signal footprints.</p>
 <div class="controls"><input id="searchBox" placeholder="Search city or location"><button onclick="searchLocation()">Search</button><button onclick="getMyLocation()">📍 My Location</button></div>
 <div id="map"></div><p class="status" id="locationStatus">Location not detected. Click My Location and allow browser permission.</p></div>
 <div class="panel"><h3>🗼 3D Network Tower Visualization</h3><div id="scene"></div>
@@ -40,7 +40,7 @@ button{cursor:pointer;background:#087fc1;border:0}button:hover{background:#0699e
 <label class="carrier"><input type="checkbox" checked onchange="filterCarriers()" id="filterVi"><span class="dot vi"></span> Vi</label>
 <label class="carrier"><input type="checkbox" checked onchange="filterCarriers()" id="filterBsnl"><span class="dot bsnl"></span> BSNL</label></div>
 <div class="panel"><h3>📍 Your Location</h3><div class="stat" id="latitude">--</div><div class="small">Latitude</div><br><div class="stat" id="longitude">--</div><div class="small">Longitude</div><br><div id="accuracy">Accuracy: --</div></div>
-<div class="panel"><h3>📡 Nearby Demo Towers</h3><div class="stat" id="towerCount">0</div><div class="small">Visible illustrative tower markers</div><br><div id="nearestTower">Find your location to calculate distance.</div></div>
+<div class="panel"><h3>📡 Network Data Sources</h3><div id="realDataStatus" class="small">Real data: waiting for map zoom and API configuration.</div><br><div class="small">Real data provider: <a href="https://opencellid.org/" target="_blank" rel="noopener" style="color:#38bdf8">OpenCelliD</a> · CC BY-SA 4.0</div></div>\n<div class="panel"><h3>📡 Nearby Demo Towers</h3><div class="stat" id="towerCount">0</div><div class="small">Visible illustrative tower markers</div><br><div id="nearestTower">Find your location to calculate distance.</div></div>
 <div class="panel"><h3>📏 Distance Calculator</h3><div id="distanceResult">Waiting for your location...</div></div>
 </aside></div>
 <script>
@@ -57,8 +57,8 @@ const towers=[
 {name:"Vi Demo Tower 2",carrier:"Vi",lat:12.9200,lng:77.5800},
 {name:"BSNL Demo Tower 2",carrier:"BSNL",lat:13.0100,lng:77.6300}];
 const colors={Jio:"#168bff",Airtel:"#ff4545",Vi:"#e7c52c",BSNL:"#27d17c"};
-let towerMarkers=[],userMarker=null,accuracyCircle=null,userPosition=null;
-function createTowerMarkers(){towers.forEach(tower=>{const icon=L.divIcon({className:"",html:`<div class="tower-icon" style="background:${colors[tower.carrier]}"></div>`,iconSize:[24,24],iconAnchor:[12,12]});const marker=L.marker([tower.lat,tower.lng],{icon}).bindPopup(`<b>${tower.name}</b><br>Operator: ${tower.carrier}<br>Demo location only`);marker.towerData=tower;towerMarkers.push(marker);marker.addTo(map)});updateTowerCount()}
+let towerMarkers=[],demoCoverageLayers=[],realCellLayer=L.layerGroup().addTo(map),userMarker=null,accuracyCircle=null,userPosition=null,lastRealFetch=0,realFetchTimer=null;
+function createTowerMarkers(){towers.forEach(tower=>{const icon=L.divIcon({className:"",html:`<div class="tower-icon" style="background:${colors[tower.carrier]}"></div>`,iconSize:[24,24],iconAnchor:[12,12]});const marker=L.marker([tower.lat,tower.lng],{icon}).bindPopup(`<b>${tower.name}</b><br>Operator: ${tower.carrier}<br>Demo location only`);marker.towerData=tower;towerMarkers.push(marker);marker.addTo(map);const coverage=L.circle([tower.lat,tower.lng],{radius:650,color:colors[tower.carrier],fillColor:colors[tower.carrier],fillOpacity:.07,weight:1,dashArray:"6 7"}).bindTooltip(tower.carrier+" illustrative demo coverage");coverage.demoCarrier=tower.carrier;demoCoverageLayers.push(coverage);if(document.getElementById("showDemoCoverage").checked)coverage.addTo(map)});updateTowerCount()}
 function filterCarriers(){const selected={Jio:document.getElementById("filterJio").checked,Airtel:document.getElementById("filterAirtel").checked,Vi:document.getElementById("filterVi").checked,BSNL:document.getElementById("filterBsnl").checked};towerMarkers.forEach(marker=>{if(selected[marker.towerData.carrier]){if(!map.hasLayer(marker))marker.addTo(map)}else if(map.hasLayer(marker))map.removeLayer(marker)});updateTowerCount();updateNearestTower()}
 function updateTowerCount(){document.getElementById("towerCount").textContent=towerMarkers.filter(marker=>map.hasLayer(marker)).length}
 function getMyLocation(){const status=document.getElementById("locationStatus");if(!navigator.geolocation){status.textContent="Geolocation is not supported by this browser.";return}status.textContent="Getting your location...";
@@ -78,6 +78,41 @@ addTower(-3,-2,0x168bff);addTower(0,1,0xff4545);addTower(3,-2,0xe7c52c);addTower
 let dragging=false,previousX=0;renderer.domElement.addEventListener("pointerdown",event=>{dragging=true;previousX=event.clientX;renderer.domElement.setPointerCapture(event.pointerId)});renderer.domElement.addEventListener("pointerup",()=>{dragging=false});renderer.domElement.addEventListener("pointermove",event=>{if(!dragging)return;scene.rotation.y+=(event.clientX-previousX)*.008;previousX=event.clientX});
 function animate(){requestAnimationFrame(animate);scene.rotation.y+=.0015;renderer.render(scene,camera)}animate();window.addEventListener("resize",()=>{const width=container.clientWidth,height=container.clientHeight;camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height)})}
 createTowerMarkers();create3DScene();
+function scheduleRealCells(){clearTimeout(realFetchTimer);realFetchTimer=setTimeout(()=>loadRealCells(false),900)}
+async function loadRealCells(force){
+ const status=document.getElementById("realDataStatus");
+ if(!document.getElementById("showRealCells").checked){realCellLayer.clearLayers();status.textContent="Real cell layer is hidden.";return}
+ if(map.getZoom()<15){status.textContent="Zoom in to level 15 or closer to request real cell records (OpenCelliD limits each area query).";return}
+ if(!force && Date.now()-lastRealFetch<30000){status.textContent="Real data recently loaded. Wait a few seconds before refreshing.";return}
+ const center=map.getCenter(),dLat=.008,dLon=.008;
+ const bounds={lat_min:center.lat-dLat,lon_min:center.lng-dLon,lat_max:center.lat+dLat,lon_max:center.lng+dLon};
+ status.textContent="Loading community-reported real cell records…";
+ const query=new URLSearchParams(bounds).toString();
+ try{
+  const response=await fetch("/api/coverage/cells?"+query,{cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Real data request failed");
+  realCellLayer.clearLayers();
+  (data.cells||[]).forEach(cell=>{
+   const marker=L.circleMarker([cell.lat,cell.lon],{radius:7,color:"#ffffff",weight:1,fillColor:"#00e5ff",fillOpacity:.9});
+   const signal=cell.averageSignalStrength===undefined?"Not reported":cell.averageSignalStrength+" dBm";
+   marker.bindPopup("<b>REAL OpenCelliD cell record</b><br>Radio: "+String(cell.radio||"Unknown")+
+    "<br>MCC/MNC: "+String(cell.mcc??"—")+"/"+String(cell.mnc??"—")+
+    "<br>Cell ID: "+String(cell.cellid??"—")+
+    "<br>Reported range: "+String(cell.range??"—")+" m"+
+    "<br>Samples: "+String(cell.samples??"—")+
+    "<br>Average signal: "+signal+
+    "<br><small>Community-reported estimate; not a confirmed tower site.</small>");
+   realCellLayer.addLayer(marker);
+  });
+  lastRealFetch=Date.now();
+  status.textContent="REAL OpenCelliD data: "+data.count+" cell records in this search area. MCC/MNC values are shown as supplied; operator names are not guessed.";
+ }catch(error){status.textContent="Real data unavailable: "+error.message+" Demo coverage remains available."}
+}
+document.getElementById("showRealCells").addEventListener("change",event=>{if(event.target.checked)loadRealCells(true);else{realCellLayer.clearLayers();document.getElementById("realDataStatus").textContent="Real cell layer is hidden."}});
+document.getElementById("showDemoCoverage").addEventListener("change",event=>{demoCoverageLayers.forEach(layer=>{if(event.target.checked){if(!map.hasLayer(layer))layer.addTo(map)}else if(map.hasLayer(layer))map.removeLayer(layer)})});
+map.on("moveend zoomend",scheduleRealCells);
+
 </script>
 </body>
 </html>
