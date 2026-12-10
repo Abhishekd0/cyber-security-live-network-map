@@ -134,10 +134,11 @@ from urllib.error import HTTPError, URLError
 
 
 def _http_json(url, method="GET", payload=None, timeout=35):
-    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    data = (urlencode({"data": payload}).encode("utf-8") if isinstance(payload, str) else json.dumps(payload).encode("utf-8") if payload is not None else None)
+    content_type = "application/x-www-form-urlencoded" if isinstance(payload, str) else "application/json"
     req = Request(url, data=data, headers={
         "User-Agent": "TelecomNetworkIntelligence/1.0 (public-source research map)",
-        "Content-Type": "application/json",
+        "Content-Type": content_type,
     }, method=method)
     with urlopen(req, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
@@ -247,7 +248,7 @@ out center tags;"""
     api_key = os.environ.get("OPENCELLID_API_KEY", "").strip()
     if api_key:
         params = urlencode({
-            "key": api_key, "BBOX": bbox, "limit": 5000,
+            "key": api_key, "BBOX": bbox, "limit": 1000,
             "offset": 0, "format": "json",
         })
         try:
