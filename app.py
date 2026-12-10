@@ -123,8 +123,6 @@ def health():
     return jsonify({"ok": True, "service": "telecom-network-intelligence"})
 
 
-if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
 
 
 # Public-source tower and cell records. No synthetic coordinates are returned here.
@@ -195,9 +193,15 @@ def api_tower_records():
     # OpenStreetMap: mapped physical structures; metadata depends on local mapping.
     overpass_query = f"""[out:json][timeout:30];
 (
- node["man_made"~"^(mast|tower|communications_tower)$"]({bbox});
- way["man_made"~"^(mast|tower|communications_tower)$"]({bbox});
- relation["man_made"~"^(mast|tower|communications_tower)$"]({bbox});
+ node["man_made"="communications_tower"]({bbox});
+ way["man_made"="communications_tower"]({bbox});
+ relation["man_made"="communications_tower"]({bbox});
+ node["tower:type"="communication"]({bbox});
+ way["tower:type"="communication"]({bbox});
+ relation["tower:type"="communication"]({bbox});
+ node["communication:mobile_phone"="yes"]({bbox});
+ way["communication:mobile_phone"="yes"]({bbox});
+ relation["communication:mobile_phone"="yes"]({bbox});
 );
 out center tags;"""
     try:
@@ -279,3 +283,7 @@ out center tags;"""
 
     warnings.append("Results cover only the visible map bounds and available public records; they are not a complete national or global tower inventory.")
     return jsonify({"records": records, "sources": sources, "warnings": warnings, "bbox": bbox})
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=True)
