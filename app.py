@@ -305,7 +305,32 @@ def api_tower_records():
 );
 out center tags;"""
     try:
-        osm = _http_json("https://overpass-api.de/api/interpreter", method="POST", payload={"data": overpass_query}, timeout=40)
+        # Overpass expects form-encoded "data", not a JSON request body.
+        # Retry public instances because any one endpoint may be busy or unavailable.
+        osm = None
+        overpass_errors = []
+        for overpass_url in (
+            "https://overpass-api.de/api/interpreter",
+            "https://overpass.kumi.systems/api/interpreter",
+            "https://overpass.nchc.org.tw/api/interpreter",
+        ):
+            try:
+                form_data = urlencode({"data": overpass_query}).encode("utf-8")
+                req = Request(overpass_url, data=form_data, headers={
+                    "User-Agent": "TelecomNetworkIntelligence/1.0 (public-source research map)",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                }, method="POST")
+                with urlopen(req, timeout=45) as response:
+                    osm = json.loads(response.read().decode("utf-8"))
+                if isinstance(osm, dict) and isinstance(osm.get("elements"), list):
+                    break
+                overpass_errors.append(f"{overpass_url}: invalid response")
+                osm = None
+            except Exception as overpass_exc:
+                overpass_errors.append(f"{overpass_url}: {str(overpass_exc)[:100]}")
+                osm = None
+        if osm is None:
+            raise RuntimeError("; ".join(overpass_errors)[:500])
         for element in osm.get("elements", []):
             tags = element.get("tags", {})
             point = element if "lat" in element else element.get("center", {})
